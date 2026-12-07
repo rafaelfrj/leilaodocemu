@@ -12,6 +12,11 @@ function auto(sq,f){const sl=F[f];let best=null,bs=-1e9;for(const pm of perms(sq
 const SP=+process.env.SPEED||1,R={},rnd=n=>Math.floor(Math.random()*n),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const newCode=()=>{let c;do c=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');while(R[c]);return c};
+const FITW={toque:{M:.6,A:.15,D:.15,G:.1},longa:{A:.5,G:.2,D:.2,M:.1},contra:{A:.4,D:.35,G:.15,M:.1},chute:{M:.5,A:.4,G:.1},lateral:{A:.45,M:.35,D:.2},centro:{M:.4,D:.4,G:.2}};
+function fit(st,pl){const sl=F[pl.form],sum={},c={};pl.lu.forEach((id,i)=>{if(!id)return;const t=sl[i];sum[t]=(sum[t]||0)+(eff(P[id],t)??50);c[t]=(c[t]||0)+1});let a=0,w=0;for(const t in FITW[st])if(c[t]){a+=sum[t]/c[t]*FITW[st][t];w+=FITW[st][t]}return w?Math.round(a/w):0}
+function draw(r){const n=r.pl.length,tot=clamp(n*r.cfg.per,n*5,DB.length),take=new Set(),sh=shuf(DB);const pick=(f,k)=>{for(const p of sh){if(k<=0)break;if(!take.has(p.id)&&f(p)){take.add(p.id);k--}}};
+ pick(gonly,Math.min(n+1,DB.filter(gonly).length));pick(p=>!gonly(p)&&p.pos.includes('D'),n);pick(p=>!gonly(p)&&p.pos.includes('A'),n);pick(p=>!gonly(p)&&p.pos.includes('M'),n);pick(()=>true,tot-take.size);return shuf([...take].slice(0,tot))}
+function bidOn(r,i,a){const l=r.lot;l.bid=a;l.by=i;l.end=Math.max(l.end,Date.now()+3000/SP);(l.h=l.h||[]).push({i,a});if(l.h.length>8)l.h.shift()}
 const bestSlot=(pl,p,types)=>{let b=-1,bv=-1e9;[...F[pl.form]].forEach((t,s)=>{if(pl.lu[s]==null&&(!types||types.includes(t))){const e=eff(p,t);if(e!=null&&e>bv){bv=e;b=s}}});return b};
 function autoP(ids,f){const sl=F[f];let best=null,bs=-1e9;const cur=Array(5).fill(null);(function go(i,sc){if(i===ids.length){if(sc>bs){bs=sc;best=[...cur]}return}for(let k=0;k<5;k++)if(cur[k]==null){const e=eff(P[ids[i]],sl[k]);if(e==null)continue;cur[k]=ids[i];go(i+1,sc+e);cur[k]=null}})(0,0);return best||[...ids,...Array(5)].slice(0,5).map(x=>x||null)}
 const autoPlace=(r,x)=>{const s=x.pend?bestSlot(x,P[x.pend]):-1;if(s>=0)x.lu[s]=x.pend;x.pend=null;send(r)};
@@ -19,7 +24,7 @@ const gc=p=>p.pos.includes('G'),gonly=p=>p.pos.length===1&&p.pos[0]==='G';
 const hasG=pl=>pl.sq.some(i=>gc(P[i]));
 const can=(pl,p)=>{const left=5-pl.sq.length,n=[...pl.sq.map(i=>P[i]),p];return left>0&&n.filter(gonly).length<=1&&(left>1||n.some(gc))};
 const maxBid=pl=>pl.budget-(5-pl.sq.length-1);
-const view=(r,tok)=>({phase:r.phase,code:r.code,fmt:r.fmt,now:Date.now(),me:r.pl.findIndex(x=>x.tok===tok),lotn:r.lotn||0,lott:DB.length,pl:r.pl.map(x=>({bot:!!x.bot,crest:x.crest,pend:x.pend,pe:x.pe,name:x.name,budget:x.budget,sq:x.sq,on:x.on,pass:x.pass,ready:x.ready,form:x.form,style:x.style,post:x.post,lu:x.lu,gol:x.gol,paid:x.paid})),lot:r.lot,chat:r.chat.slice(-60),aw:r.aw,
+const view=(r,tok)=>({phase:r.phase,code:r.code,fmt:r.fmt,now:Date.now(),me:r.pl.findIndex(x=>x.tok===tok),lotn:r.lotn||0,lott:r.lott||DB.length,cfg:r.cfg,mk:r.mk,ld:r.ld,pl:r.pl.map(x=>({fit:Object.fromEntries(Object.keys(ST).map(k=>[k,fit(k,x)])),filled:x.filled||[],bot:!!x.bot,crest:x.crest,pend:x.pend,pe:x.pe,name:x.name,budget:x.budget,sq:x.sq,on:x.on,pass:x.pass,ready:x.ready,form:x.form,style:x.style,post:x.post,lu:x.lu,gol:x.gol,paid:x.paid})),lot:r.lot,chat:r.chat.slice(-60),aw:r.aw,
  L:r.L&&{ko:r.L.ko,name:r.L.cur&&r.L.cur.name,m:r.L.cur&&r.L.cur.m.map(m=>({a:m.a,b:m.b,ga:m.ga,gb:m.gb,min:m.min,st:m.st,et:m.et,pen:m.pen,log:m.log.slice(-16),sh:m.sh||{a:0,b:0},ps:m.ps||{a:0,b:0},ball:m.ball,lab:m.lab,goals:m.goals||[]})),tbl:sorted(r.L),hist:r.L.hist.map(h=>({name:h.name,m:h.m.map(m=>({a:m.a,b:m.b,ga:m.ga,gb:m.gb,pen:m.pen}))}))}});
 const send=r=>{r.t0=Date.now();r.cl.forEach(c=>c.res.write('data:'+JSON.stringify(view(r,c.tok))+'\n\n'))};
 function nextLot(r){if(r.pl.every(x=>x.sq.length>=5)||!r.pool.length)return endAuc(r);r.lotn=(r.lotn||0)+1;const p=P[r.pool.shift()];r.lot={pid:p.id,bid:0,by:-1,end:Date.now()+10000/SP,st:'open'};r.pl.forEach(x=>x.pass=false);check(r);send(r)}
@@ -29,7 +34,8 @@ function close(r){const l=r.lot,p=P[l.pid];if(l.by>=0){const w=r.pl[l.by];w.sq.p
 function endAuc(r){r.unsold.push(...r.pool);r.pool=[];r.lot=null;r.pl.forEach(x=>{if(x.pend)autoPlace(r,x)});const un=shuf(r.unsold);
  for(const pl of r.pl)while(pl.sq.length<5){let i=!hasG(pl)?un.findIndex(id=>gc(P[id])&&can(pl,P[id])):-1;if(i<0)i=un.findIndex(id=>can(pl,P[id]));if(i<0)break;const id=un.splice(i,1)[0];pl.sq.push(id);pl.paid[id]=0;pl.filled=(pl.filled||[]).concat(id)}
  r.pl.forEach(pl=>{pl.sq.filter(id=>!pl.lu.includes(id)).forEach(id=>{const s=bestSlot(pl,P[id]);if(s>=0)pl.lu[s]=id});if(pl.lu.some(x=>!x)&&pl.sq.length===5)pl.lu=auto(pl.sq,pl.form)});
- r.phase='lineup';r.pl.forEach(x=>{x.ready=!!x.bot});if(r.pl.every(x=>x.ready))return startLeague(r);r.t=setTimeout(()=>startLeague(r),120000);send(r)}
+ if(r.pl.some(x=>x.filled&&x.filled.length)){r.phase='market';r.mk=Date.now()+9000/SP;r.t=setTimeout(()=>goLineup(r),9000/SP);send(r)}else goLineup(r)}
+function goLineup(r){clearTimeout(r.t);r.phase='lineup';r.pl.forEach(x=>{x.ready=!!x.bot});r.ld=Date.now()+45000/SP;r.t=setTimeout(()=>startLeague(r),45000/SP);send(r)}
 const rr=ids=>{const a=[...ids];if(a.length%2)a.push(null);const n=a.length,out=[];for(let k=0;k<n-1;k++){const rd=[];for(let i=0;i<n/2;i++){const x=a[i],y=a[n-1-i];if(x!=null&&y!=null)rd.push(k%2?[y,x]:[x,y])}out.push(rd);a.splice(1,0,a.pop())}return ids.length<=4?[...out,...out.map(r=>r.map(([x,y])=>[y,x]))]:out};
 const sorted=L=>[...L.tbl].sort((a,b)=>b.p-a.p||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf);
 const mk=(a,b,ko)=>({a,b,ga:0,gb:0,min:0,st:'play',ko,log:[],sc:{},et:false});
@@ -44,7 +50,7 @@ function nextRound(r){const L=r.L;let ms,name;
  L.timer=setInterval(()=>{let done=true;for(const m of ms)if(m.st==='play'){step(r,m);done=false}send(r);if(done){clearInterval(L.timer);after(r)}},700/SP)}
 const lg=(m,t,g,lab,y)=>{m.log.push({t,g:g?1:0,y:y?1:0,min:m.min});if(lab)m.lab=lab};
 function str(s,o){const sl=F[s.form];let a=0,aw=0,d=0,dw=0;const slots=[];s.lu.forEach((id,i)=>{if(!id)return;const p=P[id],t=sl[i],e=eff(p,t)??50;slots.push({p,t});if(t==='A'){a+=e;aw++}if(t==='M'){a+=e*.5;aw+=.5;d+=e*.5;dw+=.5}if(t==='D'){d+=e;dw++}if(t==='G'){d+=e*1.2;dw+=1.2}});
- const pm=PM[s.post],st=ST[s.style];let A=(a/aw||60)*pm[0]+st[0];const D=(d/dw||60)*pm[1]+st[1];if(s.style==='contra'&&o&&(o.post==='PRESSAO'||o.post==='ATAQUE'))A+=5;return{a:A,d:D,t:pm[2],slots}}
+ const pm=PM[s.post];const fv=fit(s.style,s);let A=(a/aw||60)*pm[0]+(fv-82)*.12;const D=(d/dw||60)*pm[1]+(s.style==='toque'||s.style==='centro'?(fv-82)*.06:0);if(s.style==='contra'&&o&&(o.post==='PRESSAO'||o.post==='ATAQUE'))A+=5;return{a:A,d:D,t:pm[2],slots}}
 function scorer(slots){const w=slots.map(x=>({A:3,M:1.5,D:.4,G:.02}[x.t]*x.p.ovr/80));let n=Math.random()*w.reduce((x,y)=>x+y,0);for(let i=0;i<w.length;i++){n-=w[i];if(n<=0)return slots[i].p}return slots[0].p}
 const pickT=(t,ty)=>{const v=t.slots.filter(x=>ty.includes(x.t));return(v.length?v:t.slots)[rnd((v.length?v:t.slots).length)].p};
 function step(r,m){m.min++;const A=r.pl[m.a],B=r.pl[m.b];m.sh=m.sh||{a:0,b:0};m.ps=m.ps||{a:0,b:0};m.goals=m.goals||[];
@@ -71,25 +77,26 @@ function finish(r,champ,vice){const all=[];r.pl.forEach((p,i)=>p.sq.forEach(id=>
  r.aw={champ,vice,art:art&&art.g?art:null,rob,bar};r.phase='done';send(r)}
 const newCrest=r=>{for(let k=0;k<12;k++)if(!r.pl.some(x=>x.crest===k))return k;return 0};
 const BN=['Alfa','Bravo','Charlie','Delta','Eco','Fox','Golf','Hotel'];
-const addBot=r=>{if(r.pl.length>=8)return false;const cr=newCrest(r);const used=r.pl.map(x=>x.name);const n='Bot '+(BN.find(b=>!used.includes('Bot '+b))||rnd(99));r.pl.push({bot:1,tok:'bot'+Math.random(),name:n,budget:100,sq:[],pass:false,ready:true,on:true,crest:cr,form:Object.keys(F)[rnd(6)],style:Object.keys(ST)[rnd(6)],post:'EQ',lu:Array(5).fill(null),gol:{},paid:{}});return true};
+const addBot=r=>{if(r.pl.length>=r.cfg.tech)return false;const cr=newCrest(r);const used=r.pl.map(x=>x.name);const n='Bot '+(BN.find(b=>!used.includes('Bot '+b))||rnd(99));r.pl.push({bot:1,tok:'bot'+Math.random(),name:n,budget:100,sq:[],pass:false,ready:true,on:true,crest:cr,form:Object.keys(F)[rnd(6)],style:Object.keys(ST)[rnd(6)],post:'EQ',lu:Array(5).fill(null),gol:{},paid:{}});return true};
 const body=q=>new Promise(ok=>{let d='';q.on('data',c=>d+=c);q.on('end',()=>{try{ok(JSON.parse(d))}catch{ok({})}})});
 const cleanTxt=s=>String(s||'').replace(/[<>]/g,'').replace(/https?:\S+|www\.\S+/gi,'***').replace(/\d[\d\s().-]{7,}\d/g,'***').slice(0,120).trim();
 function act(b){
  if(b.a==='create'||b.a==='join'){let r;const name=cleanTxt(b.name).slice(0,16)||'Técnico';
-  if(b.a==='create'){const c=newCode();r=R[c]={code:c,fmt:'pontos',phase:'lobby',pl:[],pool:[],unsold:[],lot:null,chat:[],cl:[],L:null,aw:null}}
-  else{r=R[String(b.code||'').toUpperCase()];if(!r)return{err:'Sala não encontrada'};const ex=r.pl.find(x=>x.tok===b.tok);if(ex){ex.on=true;return{code:r.code,tok:ex.tok}}if(r.phase!=='lobby')return{err:'A partida já começou'};if(r.pl.length>=8)return{err:'Sala cheia (máx. 8)'}}
-  const tok=Math.random().toString(36).slice(2)+Date.now().toString(36);r.pl.push({tok,name,budget:100,sq:[],pass:false,ready:false,on:true,crest:newCrest(r),form:'2-1-1',style:'toque',post:'EQ',lu:Array(5).fill(null),gol:{},paid:{}});if(b.a==='create')for(let k=Math.min(7,Math.max(0,+b.bots||0));k>0;k--)addBot(r);send(r);return{code:r.code,tok}}
+  if(b.a==='create'){const c=newCode();const bots=clamp(+b.bots||0,0,7),tech=bots?bots+1:clamp(+b.tech||4,2,8);r=R[c]={code:c,fmt:['pontos','mata','misto'].includes(b.fmt)?b.fmt:'pontos',cfg:{tech,per:clamp(+b.per||7,5,14),hide:!!b.hide,pub:!bots&&!!b.pub,bots},phase:'lobby',pl:[],pool:[],unsold:[],lot:null,chat:[],cl:[],L:null,aw:null}}
+  else{r=R[String(b.code||'').toUpperCase()];if(!r)return{err:'Sala não encontrada'};const ex=r.pl.find(x=>x.tok===b.tok);if(ex){ex.on=true;return{code:r.code,tok:ex.tok}}if(r.cfg.bots)return{err:'Sala de treino: ninguém mais entra'};if(r.phase!=='lobby')return{err:'A partida já começou'};if(r.pl.length>=r.cfg.tech)return{err:'Sala cheia'}}
+  const tok=Math.random().toString(36).slice(2)+Date.now().toString(36);r.pl.push({tok,name,budget:100,sq:[],pass:false,ready:false,on:true,crest:newCrest(r),form:'2-1-1',style:'toque',post:'EQ',lu:Array(5).fill(null),gol:{},paid:{}});if(b.a==='create'){if(F[b.form])r.pl[0].form=b.form;for(let k=r.cfg.bots;k>0;k--)addBot(r)}send(r);return{code:r.code,tok}}
  const r=R[b.code];if(!r)return{err:'Sala não encontrada'};const i=r.pl.findIndex(x=>x.tok===b.tok);if(i<0)return{err:'Jogador inválido'};const me=r.pl[i];
  switch(b.a){
   case'chat':{const t=cleanTxt(b.text);if(t){r.chat.push({n:me.name,t,i});send(r)}break}
   case'fmt':if(i===0&&r.phase==='lobby'&&['pontos','mata','misto'].includes(b.v)){r.fmt=b.v;send(r)}break;
   case'addbot':if(i===0&&r.phase==='lobby'&&addBot(r))send(r);break;
+  case'crown':if(i===0&&r.phase==='lobby'&&r.pl[b.v]&&!r.pl[b.v].bot){const t=r.pl.splice(b.v,1)[0];r.pl.unshift(t);send(r)}break;
   case'kick':if(i===0&&r.phase==='lobby'&&r.pl[b.v]&&b.v>0){r.pl.splice(b.v,1);send(r)}break;
   case'lready':if(r.phase==='lobby'){me.ready=!me.ready;send(r)}break;
   case'crest':if(r.phase==='lobby'&&b.v>=0&&b.v<12&&!r.pl.some(x=>x.crest===b.v)){me.crest=b.v;send(r)}break;
-  case'start':if(i!==0||r.phase!=='lobby'||r.pl.length<2)return{err:'Precisa de 2 a 8 técnicos'};if(!r.pl.every(x=>x.ready))return{err:'Todos precisam estar prontos'};r.pl.forEach(x=>{x.ready=false;x.lu=Array(5).fill(null)});r.phase='auction';r.pool=shuf(DB.map(p=>p.id));nextLot(r);break;
+  case'start':if(i!==0||r.phase!=='lobby'||r.pl.length<2)return{err:'Precisa de 2 a 8 técnicos'};if(!r.pl.every(x=>x.ready))return{err:'Todos precisam estar prontos'};r.pl.forEach(x=>{x.ready=false;x.lu=Array(5).fill(null)});r.phase='auction';r.pool=draw(r);r.lott=r.pool.length;r.lotn=0;r.lot={st:'wait',pid:null,nx:Date.now()+2200/SP};send(r);break;
   case'bid':{const l=r.lot;if(r.phase!=='auction'||!l||l.st!=='open')return{err:'Leilão fechado'};const p=P[l.pid],a=Math.floor(+b.amount);if(!can(me,p))return{err:'Você não pode comprar este jogador'};if(l.by===i)return{err:'Você já lidera'};if(!(a>l.bid))return{err:'Lance deve ser maior que R$ '+l.bid};if(a>maxBid(me))return{err:'Saldo insuficiente (guarde R$ 1 por vaga vazia)'};
-   l.bid=a;l.by=i;l.end=Math.max(l.end,Date.now()+3000);if(l.bv)Object.values(l.bv).forEach(v=>v.at=Math.max(v.at,Date.now()+700+Math.floor(Math.random()*2000)));r.pl.forEach(x=>{if(x!==me)x.pass=x.pass});check(r);send(r);break}
+   bidOn(r,i,a);if(l.bv)Object.values(l.bv).forEach(v=>v.at=Math.max(v.at,Date.now()+700+Math.floor(Math.random()*2000)));r.pl.forEach(x=>{if(x!==me)x.pass=x.pass});check(r);send(r);break}
   case'pass':if(r.phase==='auction'&&r.lot&&r.lot.st==='open'&&r.lot.by!==i){me.pass=true;check(r);send(r)}break;
   case'form':if(F[b.v]){me.form=b.v;me.lu=autoP(me.lu.filter(Boolean),b.v);send(r)}break;
   case'place':{if(!me.pend)break;const p=P[me.pend];let s=b.slot;if(s==null||me.lu[s]!=null||eff(p,F[me.form][s])==null)s=b.type?bestSlot(me,p,[b.type]):-1;if(s<0)return{err:'Posição inválida'};me.lu[s]=me.pend;me.pend=null;send(r);break}
@@ -104,6 +111,7 @@ http.createServer(async(q,s)=>{const u=new URL(q.url,'http://x');
  if(u.pathname==='/ev'){const r=R[u.searchParams.get('code')],tok=u.searchParams.get('tok');const me=r&&r.pl.find(x=>x.tok===tok);if(!me){s.writeHead(404);return s.end()}
   s.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});const c={res:s,tok};r.cl.push(c);me.on=true;check(r);send(r);
   const ka=setInterval(()=>s.write(':\n\n'),20000);q.on('close',()=>{clearInterval(ka);r.cl=r.cl.filter(x=>x!==c);if(!r.cl.some(x=>x.tok===tok)){me.on=false;check(r);send(r)}});return}
+ if(u.pathname==='/rooms'){s.writeHead(200,{'Content-Type':'application/json'});return s.end(JSON.stringify(Object.values(R).filter(r=>r.cfg.pub&&r.phase==='lobby'&&r.pl.length<r.cfg.tech).map(r=>({code:r.code,leader:r.pl[0].name,n:r.pl.length,tech:r.cfg.tech,fmt:r.fmt}))))}
  if(u.pathname==='/players.json'){s.writeHead(200,{'Content-Type':'application/json'});return s.end(JSON.stringify({DB,F,PEN}))}
  let f=u.pathname==='/'?'/index.html':u.pathname;const fp=path.join(__dirname,'public',path.normalize(f).replace(/^(\.\.[\/\\])+/,''));
  fs.readFile(fp,(e,d)=>{if(e){s.writeHead(404);return s.end('404')}s.writeHead(200,{'Content-Type':MIME[path.extname(fp)]||'application/octet-stream','Cache-Control':'public,max-age=3600'});s.end(d)})
@@ -113,5 +121,5 @@ function botAI(r){const l=r.lot;if(!l||l.st!=='open')return;const p=P[l.pid];l.b
   if(l.bv[i]==null){const left=5-x.sq.length,per=x.budget/left,f=clamp((p.ovr-72)/14,.25,2.4),needG=!hasG(x)&&left<=2&&gc(p);l.bv[i]={max:Math.min(maxBid(x),Math.round(per*f*(.75+Math.random()*.6)*(needG?1.8:1))),at:Date.now()+(800+rnd(2500))/SP}}
   const v=l.bv[i];if(Date.now()<v.at)return;
   if(l.bid+1>v.max||maxBid(x)<l.bid+1){x.pass=true;check(r);return}
-  l.by=i;const up=1+rnd(3);l.bid=Math.min(v.max,l.bid+up);l.end=Math.max(l.end,Date.now()+3000/SP);v.at=Date.now()+(900+rnd(2200))/SP;send(r)});check(r)}
-setInterval(()=>{const n=Date.now();for(const r of Object.values(R)){if(r.phase==='auction'){botAI(r);r.pl.forEach(x=>{if(x.pend&&n>x.pe)autoPlace(r,x)})}if(!r.cl.length&&n-(r.t0||n)>10800000)delete R[r.code];if(r.phase==='auction'&&r.lot){const l=r.lot;if(l.st==='open'&&n>=l.end)close(r);else if(l.st!=='open'&&n>=l.nx)nextLot(r)}}},250);
+  bidOn(r,i,Math.min(v.max,l.bid+(Math.random()<.75?1:2)));v.at=Date.now()+(900+rnd(2200))/SP;send(r)});check(r)}
+setInterval(()=>{const n=Date.now();for(const r of Object.values(R)){if(r.phase==='auction'){botAI(r);r.pl.forEach(x=>{if(x.pend&&n>x.pe)autoPlace(r,x)})}if(!r.cl.length&&n-(r.t0||n)>10800000)delete R[r.code];if(r.phase==='auction'&&r.lot){const l=r.lot;if(l.st==='open'){if(n>=l.end)close(r)}else if(l.st==='wait'){if(n>=l.nx)nextLot(r)}else if(n>=l.nx){l.prev={pid:l.pid,st:l.st,by:l.by,bid:l.bid};l.st='wait';l.nx=n+1600/SP;send(r)}}}},250);
